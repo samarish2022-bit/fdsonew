@@ -556,6 +556,134 @@ app.post('/api/upload-image', requireAuth, function (req, res) {
   res.json({ url: urlPrefix + basename });
 });
 
+var SOCIAL_PAGE_HOSTS = {
+  'vk.com': 'vk', 'www.vk.com': 'vk', 'm.vk.com': 'vk', 'vk.ru': 'vk', 'www.vk.ru': 'vk', 'm.vk.ru': 'vk',
+  't.me': 'tg', 'www.t.me': 'tg', 'telegram.me': 'tg', 'www.telegram.me': 'tg',
+  'max.ru': 'max', 'www.max.ru': 'max', 'web.max.ru': 'max'
+};
+var SOCIAL_IMAGE_HOST_SUFFIXES = ['.vkuserphoto.ru', '.userapi.com', '.vk-cdn.net', 'telesco.pe', '.telesco.pe', '.oneme.ru'];
+// VK отдаёт полноценную страницу с аватаром только краулерам соцсетей; обычный браузерный UA уводит на badbrowser.php
+var SOCIAL_FETCH_UA = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
+var SOCIAL_PAGE_MAX_BYTES = 4 * 1024 * 1024;
+var SOCIAL_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+var SOCIAL_FETCH_TIMEOUT_MS = 10000;
+
+function parseHttpsUrl(raw) {
+  try {
+    var u = new URL(String(raw || '').trim());
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    u.protocol = 'https:';
+    return u;
+  } catch (e) {
+    return null;
+  }
+}
+
+function isAllowedSocialImageHost(host) {
+  host = String(host || '').toLowerCase();
+  return SOCIAL_IMAGE_HOST_SUFFIXES.some(function (s) {
+    return s.charAt(0) === '.' ? host.slice(-s.length) === s : host === s;
+  });
+}
+
+/** fetch с ручными редиректами: каждый шаг проверяется isAllowedHost, тело ограничено maxBytes. */
+function fetchLimited(url, isAllowedHost, maxBytes) {
+  var controller = new AbortController();
+  var timer = setTimeout(function () { controller.abort(); }, SOCIAL_FETCH_TIMEOUT_MS);
+  function step(u, hops) {
+    if (!isAllowedHost(u.hostname)) return Promise.reject(new Error('Недопустимый адрес: ' + u.hostname));
+    return fetch(u.href, {
+      redirect: 'manual',
+      signal: controller.signal,
+      headers: { 'User-Agent': SOCIAL_FETCH_UA, 'Accept-Language': 'ru-RU,ru;q=0.9' }
+    }).then(function (r) {
+      if (r.status >= 300 && r.status < 400 && r.headers.get('location')) {
+        if (hops >= 5) throw new Error('Слишком много перенаправлений');
+        var next = parseHttpsUrl(new URL(r.headers.get('location'), u).href);
+        if (!next) throw new Error('Некорректное перенаправление');
+        return step(next, hops + 1);
+      }
+      if (!r.ok) throw new Error('Страница ответила HTTP ' + r.status);
+      var len = parseInt(r.headers.get('content-length') || '0', 10);
+      if (len > maxBytes) throw new Error('Слишком большой ответ');
+      return r.arrayBuffer().then(function (ab) {
+        if (ab.byteLength > maxBytes) throw new Error('Слишком большой ответ');
+        return { url: u, contentType: r.headers.get('content-type') || '', body: Buffer.from(ab) };
+      });
+    });
+  }
+  return step(url, 0).finally(function () { clearTimeout(timer); });
+}
+
+function decodeHtmlAttr(s) {
+  return String(s || '')
+    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+}
+
+function findMetaContent(html, prop) {
+  var re = /<meta\b[^>]*>/gi;
+  var m;
+  while ((m = re.exec(html))) {
+    var tag = m[0];
+    var p = tag.match(/\b(?:property|name)\s*=\s*["']([^"']+)["']/i);
+    if (!p || p[1].toLowerCase() !== prop) continue;
+    var c = tag.match(/\bcontent\s*=\s*"([^"]*)"/i) || tag.match(/\bcontent\s*=\s*'([^']*)'/i);
+    if (c) return decodeHtmlAttr(c[1]);
+  }
+  return '';
+}
+
+function extractSocialAvatar(network, html, pageUrl) {
+  var title = findMetaContent(html, 'og:title');
+  var image = '';
+  if (network === 'vk') {
+    // og:image у сообществ VK — это обложка; аватар помечен параметром ava=1
+    var m = html.match(/https:\/\/[a-z0-9.-]+\/[^"'\s<>]*[?&](?:amp;)?ava=1[^"'\s<>]*/i);
+    if (m) {
+      image = decodeHtmlAttr(m[0]).replace(/([?&])cs=\d+x\d+/, '$1cs=400x400');
+    }
+  } else {
+    image = findMetaContent(html, 'og:image');
+    // Заглушка Telegram для каналов без аватара
+    if (/telegram\.org\/img\/t_logo/i.test(image)) image = '';
+  }
+  if (image) {
+    try { image = new URL(image, pageUrl).href; } catch (e) { image = ''; }
+  }
+  return { title: title, image: image };
+}
+
+/** Логотип сообщества VK / Telegram / MAX по ссылке. Тело: { url }. Ответ: { url, title } */
+app.post('/api/fetch-social-icon', requireAuth, function (req, res) {
+  var pageUrl = parseHttpsUrl(req.body && req.body.url);
+  var network = pageUrl && SOCIAL_PAGE_HOSTS[pageUrl.hostname.toLowerCase()];
+  if (!network) return res.status(400).json({ error: 'Поддерживаются только ссылки на VK, Telegram (t.me) и MAX (max.ru)' });
+  var title = '';
+  fetchLimited(pageUrl, function (h) { return !!SOCIAL_PAGE_HOSTS[String(h).toLowerCase()]; }, SOCIAL_PAGE_MAX_BYTES)
+    .then(function (page) {
+      var found = extractSocialAvatar(network, page.body.toString('utf8'), page.url);
+      title = found.title;
+      var imageUrl = parseHttpsUrl(found.image);
+      if (!imageUrl) throw new Error('На странице не найден аватар сообщества');
+      return fetchLimited(imageUrl, isAllowedSocialImageHost, SOCIAL_IMAGE_MAX_BYTES);
+    })
+    .then(function (img) {
+      return sharp(img.body).resize(256, 256, { fit: 'cover' }).png().toBuffer();
+    })
+    .then(function (buf) {
+      if (!fs.existsSync(UPLOADS_FRIENDS_BASE)) fs.mkdirSync(UPLOADS_FRIENDS_BASE, { recursive: true });
+      var basename = 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.png';
+      fs.writeFileSync(path.join(UPLOADS_FRIENDS_BASE, basename), buf);
+      res.json({ url: 'images/uploads/friends/' + basename, title: title });
+    })
+    .catch(function (e) {
+      var msg = e && e.name === 'AbortError' ? 'Превышено время ожидания ответа' : (e && e.message) || 'Ошибка';
+      console.warn('fetch-social-icon:', pageUrl.href, msg);
+      res.status(502).json({ error: msg });
+    });
+});
+
 /** Одноразовая миграция: вынести imageDataUrl из news.json и competitions.json в файлы, перезаписать JSON без base64. Вызовите: POST /api/migrate-images */
 app.post('/api/migrate-images', requireAuth, function (req, res) {
   var result = { news: 0, competitions: 0 };
