@@ -143,6 +143,80 @@
     });
   }
 
+  var SOCIAL_URL_RE = /^https?:\/\/(?:www\.|m\.|web\.)?(?:vk\.com|vk\.ru|t\.me|telegram\.me|max\.ru)\/[^\s\/?#]+/i;
+
+  function isSocialCommunityUrl(url) {
+    return SOCIAL_URL_RE.test(String(url || '').trim());
+  }
+
+  /** Аватар сообщества VK / Telegram / MAX, сохранённый сервером. Возвращает { url, title }. */
+  function fetchSocialIcon(url) {
+    return apiFetch(getApiOrigin() + '/api/fetch-social-icon', {
+      method: 'POST',
+      body: JSON.stringify({ url: url })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok) throw new Error(data.error || r.statusText || 'HTTP ' + r.status);
+        return data;
+      });
+    });
+  }
+
+  /**
+   * Кнопка «Взять из VK / TG / MAX» + автоподстановка при вводе ссылки, если иконки ещё нет.
+   * opts: urlInput, button, filenameEl, hasIcon(), onIcon(res)
+   */
+  function bindSocialIconFetch(opts) {
+    var urlInput = opts.urlInput;
+    var button = opts.button;
+    if (!urlInput || !button) return;
+    var busy = false;
+    var lastAutoUrl = null;
+
+    function syncButton() {
+      button.disabled = busy || !isSocialCommunityUrl(urlInput.value);
+    }
+
+    function run(isAuto) {
+      var url = urlInput.value.trim();
+      if (busy || !isSocialCommunityUrl(url)) return;
+      busy = true;
+      syncButton();
+      var label = button.textContent;
+      button.textContent = 'Загрузка…';
+      fetchSocialIcon(url)
+        .then(function (res) {
+          if (res && res.url) opts.onIcon(res);
+        })
+        .catch(function (err) {
+          var msg = err && err.message ? err.message : 'ошибка';
+          if (isAuto) {
+            if (opts.filenameEl) opts.filenameEl.textContent = 'Логотип не получен автоматически: ' + msg;
+          } else {
+            alert('Не удалось получить логотип: ' + msg);
+          }
+        })
+        .then(function () {
+          busy = false;
+          button.textContent = label;
+          syncButton();
+        });
+    }
+
+    urlInput.addEventListener('input', syncButton);
+    urlInput.addEventListener('change', function () {
+      syncButton();
+      var url = urlInput.value.trim();
+      if (url === lastAutoUrl || opts.hasIcon()) return;
+      lastAutoUrl = url;
+      run(true);
+    });
+    button.addEventListener('click', function () { run(false); });
+    return {
+      sync: function () { lastAutoUrl = null; syncButton(); }
+    };
+  }
+
   /** Загрузка документа на сервер. Возвращает { url, meta }. */
   function uploadDocumentToSite(file) {
     var origin = getApiOrigin();
@@ -3696,6 +3770,24 @@
     }
     if (clearBtn) clearBtn.addEventListener('click', clearFriendIcon);
 
+    var socialFetch = bindSocialIconFetch({
+      urlInput: document.getElementById('friend-url'),
+      button: document.getElementById('friend-icon-social'),
+      filenameEl: filenameEl,
+      hasIcon: function () { return !!pendingFriendIconUrl; },
+      onIcon: function (res) {
+        pendingFriendIconUrl = res.url;
+        if (fileInput) fileInput.value = '';
+        if (filenameEl) filenameEl.textContent = 'Логотип из сообщества';
+        if (clearBtn) clearBtn.style.display = 'inline';
+        if (previewEl) {
+          previewEl.innerHTML = '<img src="' + escapeAttr(res.url) + '" alt="" style="max-width:80px;max-height:80px;object-fit:cover;border-radius:50%;">';
+        }
+        var titleInput = document.getElementById('friend-title');
+        if (titleInput && !titleInput.value.trim() && res.title) titleInput.value = res.title;
+      }
+    });
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var titleEl = document.getElementById('friend-title');
@@ -3714,6 +3806,7 @@
       if (titleEl) titleEl.value = '';
       if (urlEl) urlEl.value = '';
       clearFriendIcon();
+      if (socialFetch) socialFetch.sync();
       renderFriendsList();
     });
   }
@@ -3758,6 +3851,28 @@
       });
     }
     if (clearBtn) clearBtn.addEventListener('click', clearEditFriendIcon);
+
+    var socialFetch = bindSocialIconFetch({
+      urlInput: document.getElementById('edit-friend-url'),
+      button: document.getElementById('edit-friend-icon-social'),
+      filenameEl: filenameEl,
+      hasIcon: function () {
+        return !!(pendingEditFriendIconUrl || (!editFriendIconCleared && editFriendCurrentIconUrl));
+      },
+      onIcon: function (res) {
+        pendingEditFriendIconUrl = res.url;
+        editFriendIconCleared = false;
+        if (fileInput) fileInput.value = '';
+        if (filenameEl) filenameEl.textContent = 'Логотип из сообщества';
+        if (clearBtn) clearBtn.style.display = 'inline';
+        if (previewEl) {
+          previewEl.innerHTML = '<img src="' + escapeAttr(res.url) + '" alt="" style="max-width:80px;max-height:80px;object-fit:cover;border-radius:50%;">';
+        }
+      }
+    });
+    modalEl.addEventListener('show.bs.modal', function () {
+      if (socialFetch) socialFetch.sync();
+    });
 
     saveBtn.addEventListener('click', function () {
       var id = parseInt(document.getElementById('edit-friend-id').value, 10);
