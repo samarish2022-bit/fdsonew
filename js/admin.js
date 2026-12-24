@@ -15,6 +15,7 @@
   var KEY_PHOTOS = 'fdso_admin_photos';
   var KEY_DOCUMENTS = 'fdso_admin_documents';
   var KEY_FRIENDS = 'fdso_admin_friends';
+  var KEY_ATHLETES = 'fdso_admin_athletes';
   var KEY_MEN_TOURNAMENTS = 'fdso_men_tournaments';
   var KEY_WOMEN_TOURNAMENTS = 'fdso_women_tournaments';
   var KEY_MEN_DOUBLES_TOURNAMENTS = 'fdso_men_doubles_tournaments';
@@ -127,7 +128,7 @@
     });
   }
 
-  /** Загрузка изображения на сервер для новостей/соревнований/друзей. type: "news"|"competition"|"friend". Возвращает { url }. */
+  /** Загрузка изображения на сервер. type: "news"|"competition"|"friend"|"athlete". Возвращает { url }. */
   function uploadImageToSite(file, type, maxWidth, quality) {
     maxWidth = maxWidth || 1200;
     quality = quality || 0.8;
@@ -434,6 +435,63 @@
       .catch(function (e) {
         console.warn('Не удалось сохранить документы на сервер:', e.message);
         alert('Документы не записались в data/documents.json. Запустите сервер (npm start) и откройте админку по адресу http://localhost:3000/admin.html');
+      });
+  }
+
+  var pendingAthletePhotoUrl = null;
+  var pendingEditAthletePhotoUrl = null;
+  var editAthleteCurrentPhotoUrl = null;
+  var editAthletePhotoCleared = false;
+
+  function getAthletes() {
+    try {
+      var raw = localStorage.getItem(KEY_ATHLETES);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function setAthletes(arr) {
+    localStorage.setItem(KEY_ATHLETES, JSON.stringify(Array.isArray(arr) ? arr : []));
+    saveAthletesToSite(arr);
+  }
+
+  function setAthletesOnlyLocal(arr) {
+    localStorage.setItem(KEY_ATHLETES, JSON.stringify(Array.isArray(arr) ? arr : []));
+  }
+
+  function loadAthletesFromServer() {
+    var origin = typeof location !== 'undefined' && location.origin && (location.origin.startsWith('http://') || location.origin.startsWith('https://'))
+      ? location.origin
+      : null;
+    if (!origin) return Promise.resolve(null);
+    return fetch(origin + '/api/athletes')
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (data) { return Array.isArray(data) ? data : []; })
+      .catch(function () { return null; });
+  }
+
+  function saveAthletesToSite(arr) {
+    var url = (typeof location !== 'undefined' && location.origin && (location.origin.startsWith('http://') || location.origin.startsWith('https://')))
+      ? '/api/save-athletes'
+      : 'http://localhost:3000/api/save-athletes';
+    apiFetch(url, {
+      method: 'POST',
+      body: JSON.stringify(Array.isArray(arr) ? arr : [])
+    })
+      .then(function (r) {
+        if (!r.ok) {
+          return r.json().catch(function () { return {}; }).then(function (err) {
+            throw new Error(err.error || err.message || 'HTTP ' + r.status);
+          });
+        }
+        return r.json();
+      })
+      .then(function () {})
+      .catch(function (e) {
+        console.warn('Не удалось сохранить спортсменов на сервер:', e.message);
+        alert('Данные не записались в data/athletes.json. Запустите сервер (npm start) и откройте админку по адресу http://localhost:3000/admin.html');
       });
   }
 
@@ -2729,6 +2787,10 @@
           var friends = getFriends().filter(function (f) { return f.id !== id; });
           setFriends(friends);
           renderFriendsList();
+        } else if (type === 'athlete') {
+          var athletes = getAthletes().filter(function (a) { return a.id !== id; });
+          setAthletes(athletes);
+          renderAthletesList();
         } else if (type === 'competition') {
           var comps = getCompetitions().filter(function (c) { return c.id !== id; });
           setCompetitions(comps);
@@ -3658,6 +3720,211 @@
     });
   }
 
+  function renderAthletesList() {
+    var list = document.getElementById('admin-athletes-list');
+    var empty = document.getElementById('athletes-empty');
+    if (!list) return;
+    var athletes = getAthletes();
+    list.innerHTML = '';
+    if (empty) empty.style.display = athletes.length ? 'none' : 'block';
+    athletes.forEach(function (item) {
+      var li = document.createElement('li');
+      li.className = 'list-group-item d-flex justify-content-between align-items-center';
+      var photoHtml = item.photoUrl
+        ? '<img src="' + escapeAttr(item.photoUrl) + '" alt="" style="width:56px;height:72px;object-fit:cover;border-radius:8px;margin-right:0.75rem;">'
+        : '';
+      li.innerHTML =
+        '<div class="d-flex align-items-center">' + photoHtml +
+        '<div><strong>' + escapeHtml(item.name || '') + '</strong><br>' +
+        '<span class="text-muted small">' + escapeHtml([item.rank, item.experience, item.darts].filter(Boolean).join(' · ')) + '</span></div></div>' +
+        '<div class="d-flex gap-1">' +
+        '<button type="button" class="btn btn-outline-primary btn-sm admin-btn-edit-athlete" data-id="' + item.id + '" aria-label="Редактировать">Редактировать</button>' +
+        '<button type="button" class="btn btn-outline-danger btn-sm admin-btn-delete" data-id="' + item.id + '" data-type="athlete">Удалить</button>' +
+        '</div>';
+      list.appendChild(li);
+    });
+    bindDeleteButtons();
+    bindEditAthleteButtons();
+  }
+
+  function bindEditAthleteButtons() {
+    document.querySelectorAll('.admin-btn-edit-athlete').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = parseInt(btn.getAttribute('data-id'), 10);
+        var item = getAthletes().filter(function (a) { return a.id === id; })[0];
+        if (!item) return;
+        editAthleteCurrentPhotoUrl = item.photoUrl || null;
+        editAthletePhotoCleared = false;
+        pendingEditAthletePhotoUrl = null;
+        document.getElementById('edit-athlete-id').value = id;
+        document.getElementById('edit-athlete-name').value = item.name || '';
+        document.getElementById('edit-athlete-rank').value = item.rank || '';
+        document.getElementById('edit-athlete-experience').value = item.experience || '';
+        document.getElementById('edit-athlete-darts').value = item.darts || '';
+        var preview = document.getElementById('edit-athlete-photo-preview');
+        var filenameEl = document.getElementById('edit-athlete-photo-filename');
+        var clearBtn = document.getElementById('edit-athlete-photo-clear');
+        document.getElementById('edit-athlete-photo-file').value = '';
+        if (filenameEl) filenameEl.textContent = '';
+        if (item.photoUrl) {
+          if (preview) preview.innerHTML = '<img src="' + escapeAttr(item.photoUrl) + '" alt="" style="max-width:160px;max-height:200px;object-fit:cover;border-radius:8px;">';
+          if (clearBtn) clearBtn.style.display = 'inline';
+        } else {
+          if (preview) preview.innerHTML = '';
+          if (clearBtn) clearBtn.style.display = 'none';
+        }
+        var modalEl = document.getElementById('modal-edit-athlete');
+        if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+          var modal = new bootstrap.Modal(modalEl);
+          modal.show();
+        }
+      });
+    });
+  }
+
+  function initAthletesForm() {
+    var form = document.getElementById('form-add-athlete');
+    if (!form) return;
+    var fileInput = document.getElementById('athlete-photo-file');
+    var filenameEl = document.getElementById('athlete-photo-filename');
+    var clearBtn = document.getElementById('athlete-photo-clear');
+    var previewEl = document.getElementById('athlete-photo-preview');
+
+    function clearAthletePhoto() {
+      pendingAthletePhotoUrl = null;
+      if (fileInput) fileInput.value = '';
+      if (filenameEl) filenameEl.textContent = '';
+      if (clearBtn) clearBtn.style.display = 'none';
+      if (previewEl) previewEl.innerHTML = '';
+    }
+
+    if (fileInput) {
+      fileInput.addEventListener('change', function () {
+        var file = this.files && this.files[0];
+        if (!file) return;
+        if (filenameEl) filenameEl.textContent = 'Загрузка…';
+        uploadImageToSite(file, 'athlete', 1600, 0.86)
+          .then(function (res) {
+            pendingAthletePhotoUrl = res && res.url ? res.url : null;
+            if (filenameEl) filenameEl.textContent = file.name;
+            if (clearBtn) clearBtn.style.display = 'inline';
+            if (previewEl && pendingAthletePhotoUrl) {
+              previewEl.innerHTML = '<img src="' + escapeAttr(pendingAthletePhotoUrl) + '" alt="" style="max-width:160px;max-height:200px;object-fit:cover;border-radius:8px;">';
+            }
+          })
+          .catch(function (err) {
+            if (filenameEl) filenameEl.textContent = '';
+            alert('Не удалось загрузить фотографию: ' + (err && err.message ? err.message : 'ошибка'));
+          });
+      });
+    }
+    if (clearBtn) clearBtn.addEventListener('click', clearAthletePhoto);
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = document.getElementById('athlete-name').value.trim();
+      if (!name) {
+        alert('Укажите имя спортсмена.');
+        return;
+      }
+      var athletes = getAthletes();
+      if (!Array.isArray(athletes)) athletes = [];
+      athletes.push({
+        id: nextId(athletes),
+        name: name,
+        photoUrl: pendingAthletePhotoUrl || '',
+        rank: document.getElementById('athlete-rank').value.trim(),
+        experience: document.getElementById('athlete-experience').value.trim(),
+        darts: document.getElementById('athlete-darts').value.trim()
+      });
+      setAthletes(athletes);
+      form.reset();
+      clearAthletePhoto();
+      renderAthletesList();
+    });
+  }
+
+  function initEditAthleteModal() {
+    var modalEl = document.getElementById('modal-edit-athlete');
+    var saveBtn = document.getElementById('edit-athlete-save');
+    var fileInput = document.getElementById('edit-athlete-photo-file');
+    var filenameEl = document.getElementById('edit-athlete-photo-filename');
+    var clearBtn = document.getElementById('edit-athlete-photo-clear');
+    var previewEl = document.getElementById('edit-athlete-photo-preview');
+    if (!saveBtn || !modalEl) return;
+
+    function clearEditAthletePhoto() {
+      pendingEditAthletePhotoUrl = null;
+      editAthletePhotoCleared = true;
+      if (fileInput) fileInput.value = '';
+      if (filenameEl) filenameEl.textContent = '';
+      if (clearBtn) clearBtn.style.display = 'none';
+      if (previewEl) previewEl.innerHTML = '';
+    }
+
+    if (fileInput) {
+      fileInput.addEventListener('change', function () {
+        var file = this.files && this.files[0];
+        if (!file) return;
+        if (filenameEl) filenameEl.textContent = 'Загрузка…';
+        uploadImageToSite(file, 'athlete', 1600, 0.86)
+          .then(function (res) {
+            pendingEditAthletePhotoUrl = res && res.url ? res.url : null;
+            editAthletePhotoCleared = false;
+            if (filenameEl) filenameEl.textContent = file.name;
+            if (clearBtn) clearBtn.style.display = 'inline';
+            if (previewEl && pendingEditAthletePhotoUrl) {
+              previewEl.innerHTML = '<img src="' + escapeAttr(pendingEditAthletePhotoUrl) + '" alt="" style="max-width:160px;max-height:200px;object-fit:cover;border-radius:8px;">';
+            }
+          })
+          .catch(function (err) {
+            if (filenameEl) filenameEl.textContent = '';
+            alert('Не удалось загрузить фотографию: ' + (err && err.message ? err.message : 'ошибка'));
+          });
+      });
+    }
+    if (clearBtn) clearBtn.addEventListener('click', clearEditAthletePhoto);
+
+    saveBtn.addEventListener('click', function () {
+      var id = parseInt(document.getElementById('edit-athlete-id').value, 10);
+      var name = document.getElementById('edit-athlete-name').value.trim();
+      if (!name) {
+        alert('Укажите имя спортсмена.');
+        return;
+      }
+      var athletes = getAthletes();
+      var idx = athletes.findIndex(function (a) { return a.id === id; });
+      if (idx < 0) return;
+      var photoUrl = editAthletePhotoCleared ? '' : (pendingEditAthletePhotoUrl || editAthleteCurrentPhotoUrl || '');
+      athletes[idx] = {
+        id: id,
+        name: name,
+        photoUrl: photoUrl,
+        rank: document.getElementById('edit-athlete-rank').value.trim(),
+        experience: document.getElementById('edit-athlete-experience').value.trim(),
+        darts: document.getElementById('edit-athlete-darts').value.trim()
+      };
+      setAthletes(athletes);
+      renderAthletesList();
+      if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+        var modal = bootstrap.Modal.getInstance(modalEl);
+        if (modal) modal.hide();
+      }
+    });
+
+    modalEl.addEventListener('hidden.bs.modal', function () {
+      document.getElementById('edit-athlete-id').value = '';
+      document.getElementById('edit-athlete-name').value = '';
+      document.getElementById('edit-athlete-rank').value = '';
+      document.getElementById('edit-athlete-experience').value = '';
+      document.getElementById('edit-athlete-darts').value = '';
+      clearEditAthletePhoto();
+      pendingEditAthletePhotoUrl = null;
+      editAthleteCurrentPhotoUrl = null;
+      editAthletePhotoCleared = false;
+    });
+  }
+
   function initFriendsForm() {
     var form = document.getElementById('form-add-friend');
     if (!form) return;
@@ -3855,6 +4122,8 @@
     initEditDocumentModal();
     initFriendsForm();
     initEditFriendModal();
+    initAthletesForm();
+    initEditAthleteModal();
     loadNewsFromServer().then(function (arr) {
       if (Array.isArray(arr)) {
         setNewsOnlyLocal(arr);
@@ -3872,6 +4141,12 @@
         setDocumentsOnlyLocal(arr);
       }
       renderDocumentsList();
+    });
+    loadAthletesFromServer().then(function (arr) {
+      if (Array.isArray(arr)) {
+        setAthletesOnlyLocal(arr);
+      }
+      renderAthletesList();
     });
     loadFriendsFromServer().then(function (arr) {
       if (Array.isArray(arr) && arr.length > 0) {

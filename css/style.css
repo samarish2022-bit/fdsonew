@@ -344,6 +344,8 @@ body {
 #hero,
 #news,
 #competitions,
+#rating,
+#athletes,
 #photo,
 #documents,
 #friends,
@@ -694,6 +696,96 @@ h2.section-title,
 
 .page-rating .section-title {
   margin-top: 0;
+}
+
+/* Спортсмены */
+.section-athletes {
+  background-color: var(--color-bg-alt);
+  padding-bottom: 2rem;
+}
+
+.athletes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+.athletes-empty {
+  margin: 0.5rem 0 0;
+  color: var(--color-text-muted);
+  max-width: 42rem;
+}
+
+.athlete-card {
+  display: grid;
+  grid-template-columns: minmax(240px, 420px) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: stretch;
+  background: #fff;
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 8px 28px rgba(26, 26, 31, 0.08);
+}
+
+.athlete-photo {
+  min-height: 420px;
+  background: #d7e8f8;
+}
+
+.athlete-photo-img,
+.athlete-photo-placeholder {
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+  object-fit: cover;
+  display: block;
+}
+
+.athlete-photo-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 5rem;
+  font-weight: 700;
+  color: var(--color-accent-blue);
+  background: linear-gradient(160deg, #e3f2fd, #ffffff 70%);
+}
+
+.athlete-body {
+  padding: 1.75rem 1.75rem 1.75rem 0.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.athlete-name {
+  margin: 0 0 1.25rem;
+  font-size: clamp(1.6rem, 2.4vw, 2.15rem);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.athlete-facts {
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.athlete-fact dt {
+  margin: 0 0 0.2rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-accent-blue);
+}
+
+.athlete-fact dd {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--color-text);
 }
 
 /* Карточки топ-3 на главной */
@@ -2145,10 +2237,29 @@ html.legal-embed .legal-main {
   .section-news,
   .section-rating,
   .section-competitions,
+  .section-athletes,
   .section-photo,
   .section-documents {
     padding-top: 2rem;
     padding-bottom: 0;
+  }
+
+  .section-athletes {
+    padding-bottom: 2rem;
+  }
+
+  .athlete-card {
+    grid-template-columns: 1fr;
+  }
+
+  .athlete-photo,
+  .athlete-photo-img,
+  .athlete-photo-placeholder {
+    min-height: 320px;
+  }
+
+  .athlete-body {
+    padding: 1.25rem 1.25rem 1.5rem;
   }
 
   .section-documents {
@@ -2327,11 +2438,22 @@ html.legal-embed .legal-main {
 
   .section-news,
   .section-rating,
+  .section-athletes,
   .section-competitions,
   .section-photo,
   .section-documents {
     padding-top: 1.5rem;
     padding-bottom: 1.5rem;
+  }
+
+  .athlete-photo,
+  .athlete-photo-img,
+  .athlete-photo-placeholder {
+    min-height: 280px;
+  }
+
+  .athlete-name {
+    font-size: 1.45rem;
   }
 
   /* После кнопок «Все…» нижний отступ секции сбрасываем — его даёт .section-more-wrap */

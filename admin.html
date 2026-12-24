@@ -51,6 +51,9 @@
           <button class="nav-link" id="documents-tab" data-bs-toggle="tab" data-bs-target="#documents-panel" type="button" role="tab">Документы</button>
         </li>
         <li class="nav-item" role="presentation">
+          <button class="nav-link" id="athletes-tab" data-bs-toggle="tab" data-bs-target="#athletes-panel" type="button" role="tab">Спортсмены</button>
+        </li>
+        <li class="nav-item" role="presentation">
           <button class="nav-link" id="friends-tab" data-bs-toggle="tab" data-bs-target="#friends-panel" type="button" role="tab">Наши друзья</button>
         </li>
         <li class="nav-item" role="presentation">
@@ -337,6 +340,54 @@
           </div>
         </div>
 
+        <!-- Модальное окно редактирования спортсмена -->
+        <div class="modal fade" id="modal-edit-athlete" tabindex="-1" aria-labelledby="modal-edit-athlete-label" aria-hidden="true">
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title" id="modal-edit-athlete-label">Редактировать спортсмена</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+              </div>
+              <div class="modal-body">
+                <form id="form-edit-athlete">
+                  <input type="hidden" id="edit-athlete-id">
+                  <div class="mb-3">
+                    <label for="edit-athlete-name" class="form-label">Имя</label>
+                    <input type="text" id="edit-athlete-name" class="form-control" required maxlength="200">
+                  </div>
+                  <div class="mb-3">
+                    <label for="edit-athlete-rank" class="form-label">Разряд</label>
+                    <input type="text" id="edit-athlete-rank" class="form-control" maxlength="80">
+                  </div>
+                  <div class="mb-3">
+                    <label for="edit-athlete-experience" class="form-label">Опыт</label>
+                    <input type="text" id="edit-athlete-experience" class="form-control" maxlength="120">
+                  </div>
+                  <div class="mb-3">
+                    <label for="edit-athlete-darts" class="form-label">Дротики</label>
+                    <input type="text" id="edit-athlete-darts" class="form-control" maxlength="160">
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Фотография</label>
+                    <div class="admin-upload-row">
+                      <label class="btn btn-outline-secondary btn-sm mb-0">Выбрать фото
+                        <input type="file" id="edit-athlete-photo-file" accept="image/*" class="d-none">
+                      </label>
+                      <span id="edit-athlete-photo-filename" class="admin-filename text-muted small"></span>
+                      <button type="button" id="edit-athlete-photo-clear" class="btn btn-link btn-sm p-0 ms-2" style="display: none;">Убрать</button>
+                    </div>
+                    <div id="edit-athlete-photo-preview" class="admin-preview mt-2"></div>
+                  </div>
+                </form>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" id="edit-athlete-save" class="btn btn-primary">Сохранить</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Модальное окно редактирования друга -->
         <div class="modal fade" id="modal-edit-friend" tabindex="-1" aria-labelledby="modal-edit-friend-label" aria-hidden="true">
           <div class="modal-dialog">
@@ -475,6 +526,53 @@
               <p class="text-muted small mb-2">Файлы сохраняются в <strong>images/uploads/documents/</strong>, список — в <strong>data/documents.json</strong> (без base64). Откройте админку через сервер (<code>npm start</code>), чтобы загрузка работала.</p>
               <ul id="admin-documents-list" class="list-group list-group-flush"></ul>
               <p id="documents-empty" class="text-muted small mb-0 mt-2">Пока нет добавленных документов.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Спортсмены -->
+        <div class="tab-pane fade" id="athletes-panel" role="tabpanel">
+          <div class="card mb-4">
+            <div class="card-header">Добавить спортсмена</div>
+            <div class="card-body">
+              <form id="form-add-athlete">
+                <div class="mb-3">
+                  <label for="athlete-name" class="form-label">Имя</label>
+                  <input type="text" id="athlete-name" class="form-control" required placeholder="Фамилия Имя Отчество" maxlength="200">
+                </div>
+                <div class="mb-3">
+                  <label for="athlete-rank" class="form-label">Разряд</label>
+                  <input type="text" id="athlete-rank" class="form-control" placeholder="Например: КМС" maxlength="80">
+                </div>
+                <div class="mb-3">
+                  <label for="athlete-experience" class="form-label">Опыт</label>
+                  <input type="text" id="athlete-experience" class="form-control" placeholder="Например: играет 8 лет" maxlength="120">
+                </div>
+                <div class="mb-3">
+                  <label for="athlete-darts" class="form-label">Дротики</label>
+                  <input type="text" id="athlete-darts" class="form-control" placeholder="Например: Winmau 23 г" maxlength="160">
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Фотография</label>
+                  <div class="admin-upload-row">
+                    <label class="btn btn-outline-secondary btn-sm mb-0">Выбрать фото
+                      <input type="file" id="athlete-photo-file" accept="image/*" class="d-none">
+                    </label>
+                    <span id="athlete-photo-filename" class="admin-filename text-muted small"></span>
+                    <button type="button" id="athlete-photo-clear" class="btn btn-link btn-sm p-0 ms-2" style="display: none;">Убрать</button>
+                  </div>
+                  <div id="athlete-photo-preview" class="admin-preview mt-2"></div>
+                </div>
+                <button type="submit" class="btn btn-primary">Добавить спортсмена</button>
+              </form>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">Спортсмены на сайте</div>
+            <div class="card-body">
+              <p class="text-muted small mb-2">Карточки сохраняются в <strong>data/athletes.json</strong>, фотографии — в <strong>images/uploads/athletes/</strong>.</p>
+              <ul id="admin-athletes-list" class="list-group list-group-flush"></ul>
+              <p id="athletes-empty" class="text-muted small mb-0 mt-2">Пока нет спортсменов.</p>
             </div>
           </div>
         </div>
