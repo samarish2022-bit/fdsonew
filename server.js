@@ -40,10 +40,12 @@ var DOCUMENTS_FILE = path.join(__dirname, 'data', 'documents.json');
 var FRIENDS_FILE = path.join(__dirname, 'data', 'friends.json');
 var PHOTOS_FILE = path.join(__dirname, 'data', 'photos.json');
 var PEOPLE_FILE = path.join(__dirname, 'data', 'people.json');
+var ATHLETES_FILE = path.join(__dirname, 'data', 'athletes.json');
 var UPLOADS_PHOTOS_BASE = path.join(__dirname, 'images', 'uploads', 'photos');
 var UPLOADS_NEWS_BASE = path.join(__dirname, 'images', 'uploads', 'news');
 var UPLOADS_COMPETITIONS_BASE = path.join(__dirname, 'images', 'uploads', 'competitions');
 var UPLOADS_FRIENDS_BASE = path.join(__dirname, 'images', 'uploads', 'friends');
+var UPLOADS_ATHLETES_BASE = path.join(__dirname, 'images', 'uploads', 'athletes');
 var UPLOADS_DOCUMENTS_BASE = path.join(__dirname, 'images', 'uploads', 'documents');
 var DOCUMENTS_URL_PREFIX = 'images/uploads/documents/';
 
@@ -537,12 +539,12 @@ app.post('/api/upload-image', requireAuth, function (req, res) {
   if (req.body == null) return res.status(413).json({ error: 'Payload too large or invalid JSON' });
   var imageBase64 = req.body.imageBase64;
   var type = (req.body.type || '').toLowerCase();
-  if (type !== 'news' && type !== 'competition' && type !== 'friend') return res.status(400).json({ error: 'type must be "news", "competition" or "friend"' });
+  if (type !== 'news' && type !== 'competition' && type !== 'friend' && type !== 'athlete') return res.status(400).json({ error: 'type must be "news", "competition", "friend" or "athlete"' });
   if (!imageBase64 || typeof imageBase64 !== 'string') return res.status(400).json({ error: 'imageBase64 required' });
   var m = imageBase64.match(/^data:image\/(\w+);base64,(.+)$/);
   if (!m) return res.status(400).json({ error: 'Invalid base64 image' });
   var ext = (m[1].toLowerCase() === 'jpeg' || m[1].toLowerCase() === 'jpg') ? 'jpg' : (m[1].toLowerCase() === 'png' ? 'png' : 'jpg');
-  var baseDir = type === 'news' ? UPLOADS_NEWS_BASE : (type === 'competition' ? UPLOADS_COMPETITIONS_BASE : UPLOADS_FRIENDS_BASE);
+  var baseDir = type === 'news' ? UPLOADS_NEWS_BASE : (type === 'competition' ? UPLOADS_COMPETITIONS_BASE : (type === 'athlete' ? UPLOADS_ATHLETES_BASE : UPLOADS_FRIENDS_BASE));
   if (!fs.existsSync(baseDir)) fs.mkdirSync(baseDir, { recursive: true });
   var basename = 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.' + ext;
   var filePath = path.join(baseDir, basename);
@@ -552,7 +554,7 @@ app.post('/api/upload-image', requireAuth, function (req, res) {
     console.error('Ошибка записи изображения:', e.message);
     return res.status(500).json({ error: e.message });
   }
-  var urlPrefix = type === 'news' ? 'images/uploads/news/' : (type === 'competition' ? 'images/uploads/competitions/' : 'images/uploads/friends/');
+  var urlPrefix = type === 'news' ? 'images/uploads/news/' : (type === 'competition' ? 'images/uploads/competitions/' : (type === 'athlete' ? 'images/uploads/athletes/' : 'images/uploads/friends/'));
   res.json({ url: urlPrefix + basename });
 });
 
@@ -587,6 +589,52 @@ app.post('/api/migrate-images', requireAuth, function (req, res) {
     res.json({ ok: true, news: result.news, competitions: result.competitions });
   } catch (e) {
     console.error('Ошибка миграции:', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get('/api/athletes', function (req, res) {
+  try {
+    var data = [];
+    if (fs.existsSync(ATHLETES_FILE)) {
+      var raw = fs.readFileSync(ATHLETES_FILE, 'utf8');
+      var parsed = JSON.parse(raw);
+      data = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.athletes) ? parsed.athletes : []);
+    }
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.json(data);
+  } catch (e) {
+    res.json([]);
+  }
+});
+
+app.post('/api/save-athletes', requireAuth, function (req, res) {
+  if (req.body === undefined || req.body === null) {
+    return res.status(413).json({ error: 'Payload too large or invalid JSON' });
+  }
+  if (!Array.isArray(req.body)) {
+    return res.status(400).json({ error: 'Body must be a JSON array' });
+  }
+  var data = req.body.map(function (item) {
+    return {
+      id: item && item.id,
+      name: item && item.name ? String(item.name).trim() : '',
+      photoUrl: item && item.photoUrl ? String(item.photoUrl).trim() : '',
+      rank: item && item.rank ? String(item.rank).trim() : '',
+      experience: item && item.experience ? String(item.experience).trim() : '',
+      darts: item && item.darts ? String(item.darts).trim() : ''
+    };
+  }).filter(function (item) { return item.name; });
+  try {
+    var dir = path.dirname(ATHLETES_FILE);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.writeFileSync(ATHLETES_FILE, JSON.stringify(data, null, 2), 'utf8');
+    console.log('Записано спортсменов:', data.length);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('Ошибка записи athletes.json:', e.message);
     res.status(500).json({ error: e.message });
   }
 });

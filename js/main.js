@@ -41,6 +41,11 @@
   }
 
   function getHeaderOffset() {
+    var header = document.querySelector('.site-header');
+    if (header) {
+      var measured = Math.ceil(header.getBoundingClientRect().height);
+      if (measured > 0) return measured + 8;
+    }
     var raw = getComputedStyle(document.documentElement).getPropertyValue('--header-height');
     var n = parseInt(raw, 10);
     return isNaN(n) ? 86 : n;
@@ -84,7 +89,7 @@
   function sectionHasContent(sectionEl) {
     if (!sectionEl) return false;
     return !!sectionEl.querySelector(
-      '#news-row > *, #rating-row > *, #competitions-row > *, #documents-row > *, #photo-gallery-container > *, #friends-carousel > *, .contact-link, .social-links'
+      '#news-row > *, #rating-row > *, #competitions-row > *, #documents-row > *, #photo-gallery-container > *, #athletes-list > *, #friends-carousel > *, .contact-link, .social-links'
     );
   }
 

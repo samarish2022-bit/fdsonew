@@ -12,18 +12,21 @@
   var KEY_PHOTOS = 'fdso_admin_photos';
   var KEY_DOCUMENTS = 'fdso_admin_documents';
   var KEY_FRIENDS = 'fdso_admin_friends';
+  var KEY_ATHLETES = 'fdso_admin_athletes';
   var scriptSrc = typeof document !== 'undefined' && document.currentScript && document.currentScript.src;
   var basePath = scriptSrc ? scriptSrc.replace(/\/js\/[^/]*$/, '/') : '';
   var NEWS_FILE = basePath ? basePath + 'data/news.json' : 'data/news.json';
   var COMPETITIONS_FILE = basePath ? basePath + 'data/competitions.json' : 'data/competitions.json';
   var DOCUMENTS_FILE = basePath ? basePath + 'data/documents.json' : 'data/documents.json';
   var FRIENDS_FILE = basePath ? basePath + 'data/friends.json' : 'data/friends.json';
+  var ATHLETES_FILE = basePath ? basePath + 'data/athletes.json' : 'data/athletes.json';
   var PHOTOS_FILE = basePath ? basePath + 'data/photos.json' : 'data/photos.json';
 
   var cachedNewsFromFile = null;
   var cachedCompetitionsFromFile = null;
   var cachedDocumentsFromFile = null;
   var cachedFriendsFromFile = null;
+  var cachedAthletesFromFile = null;
   var cachedPhotosFromFile = null;
 
   /**
@@ -325,6 +328,50 @@
         cachedFriendsFromFile = null;
         return cachedFriendsFromFile;
       });
+  }
+
+  function loadAthletesFromFile() {
+    var apiUrl = typeof location !== 'undefined' && location.origin &&
+      (location.origin.startsWith('http://') || location.origin.startsWith('https://'))
+      ? location.origin + '/api/athletes'
+      : null;
+    function applyData(data) {
+      var arr = Array.isArray(data) ? data : (data && Array.isArray(data.athletes) ? data.athletes : []);
+      cachedAthletesFromFile = arr;
+      return cachedAthletesFromFile;
+    }
+    if (apiUrl) {
+      return fetch(apiUrl)
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('not ok')); })
+        .then(applyData)
+        .catch(function () {
+          return fetch(ATHLETES_FILE)
+            .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('not ok')); })
+            .then(applyData);
+        })
+        .catch(function () {
+          cachedAthletesFromFile = [];
+          return cachedAthletesFromFile;
+        });
+    }
+    return fetch(ATHLETES_FILE)
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('not ok')); })
+      .then(applyData)
+      .catch(function () {
+        cachedAthletesFromFile = [];
+        return cachedAthletesFromFile;
+      });
+  }
+
+  function getAthletes() {
+    if (cachedAthletesFromFile !== null && Array.isArray(cachedAthletesFromFile)) return cachedAthletesFromFile;
+    try {
+      var raw = localStorage.getItem(KEY_ATHLETES);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
   }
 
   function getFriends() {
@@ -972,6 +1019,51 @@
     });
   }
 
+  function athleteFact(label, value) {
+    var text = (value || '').trim();
+    if (!text) return '';
+    return '<div class="athlete-fact"><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(text) + '</dd></div>';
+  }
+
+  function renderAthletes() {
+    var section = document.getElementById('athletes');
+    var list = document.getElementById('athletes-list');
+    if (!list) return;
+    var athletes = getAthletes().filter(function (item) {
+      return item && (item.name || '').trim();
+    });
+    list.innerHTML = '';
+    if (!athletes.length) {
+      list.innerHTML = '<p class="athletes-empty">Карточки спортсменов появятся здесь. Их можно добавить в панели администратора: фотография, разряд, опыт и дротики.</p>';
+      if (section) section.classList.add('is-ready');
+      return;
+    }
+    athletes.forEach(function (item) {
+      var name = (item.name || '').trim();
+      var photoUrl = (item.photoUrl || item.photo || '').trim();
+      var article = document.createElement('article');
+      article.className = 'athlete-card';
+      var photoHtml;
+      if (photoUrl) {
+        photoHtml = '<img class="athlete-photo-img" src="' + escapeAttr(photoUrl) + '" alt="' + escapeAttr(name) + '" loading="lazy">';
+      } else {
+        photoHtml = '<div class="athlete-photo-placeholder" aria-hidden="true">' + escapeHtml(name.charAt(0) || 'С') + '</div>';
+      }
+      article.innerHTML =
+        '<div class="athlete-photo">' + photoHtml + '</div>' +
+        '<div class="athlete-body">' +
+          '<h3 class="athlete-name">' + escapeHtml(name) + '</h3>' +
+          '<dl class="athlete-facts">' +
+            athleteFact('Разряд', item.rank) +
+            athleteFact('Опыт', item.experience) +
+            athleteFact('Дротики', item.darts) +
+          '</dl>' +
+        '</div>';
+      list.appendChild(article);
+    });
+    if (section) section.classList.add('is-ready');
+  }
+
   function renderFriendsCarousel() {
     var section = document.getElementById('friends');
     var container = document.getElementById('friends-carousel');
@@ -1059,6 +1151,7 @@
       renderAdminPhotos();
       renderAdminDocuments();
       renderFriendsCarousel();
+      renderAthletes();
       renderCompetitions();
       refreshIcons();
       notifyContentReady();
@@ -1095,6 +1188,15 @@
       markSectionReady('documents');
       notifyContentReady();
     });
+    var athletesP = loadAthletesFromFile().then(function () {
+      renderAthletes();
+      markSectionReady('athletes');
+      notifyContentReady();
+    }).catch(function () {
+      renderAthletes();
+      markSectionReady('athletes');
+      notifyContentReady();
+    });
     var friendsP = loadFriendsFromFile().then(function () {
       renderFriendsCarousel();
       markSectionReady('friends');
@@ -1116,9 +1218,10 @@
       notifyContentReady();
     });
 
-    Promise.all([newsP, competitionsP, documentsP, friendsP, photosP]).then(function () {
+    Promise.all([newsP, competitionsP, documentsP, athletesP, friendsP, photosP]).then(function () {
       markSectionReady('news');
       markSectionReady('competitions');
+      markSectionReady('athletes');
       markSectionReady('photo');
       markSectionReady('documents');
       markSectionReady('friends');
@@ -1130,6 +1233,7 @@
     }).catch(function () {
       markSectionReady('news');
       markSectionReady('competitions');
+      markSectionReady('athletes');
       markSectionReady('photo');
       markSectionReady('documents');
       markSectionReady('friends');
