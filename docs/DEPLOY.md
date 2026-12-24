@@ -2,22 +2,36 @@
 
 ## Текущий стенд
 
+Публичный сайт открывается через nginx на VDS. Node и файлы сайта работают на локальной ВМ, до которой VDS ходит по WireGuard.
+
 | Параметр | Значение |
 |---|---|
 | Домен | `https://fdso.rockchat1.ru` |
-| IP | `94.232.46.243` |
+| Публичный IP nginx | `95.170.127.127` |
+| Git | `https://git.rockchat1.ru/beastenok/FDSO.git` |
+| Приложение | `10.0.10.6` |
 | Каталог | `/var/www/fdso` |
-| Node | `127.0.0.1:3000` (`systemd` unit `fdso`) |
-| Nginx | reverse proxy, HTTP→HTTPS для домена |
-| SSL | Let's Encrypt (`certbot`), автообновление через `certbot.timer` |
+| Node | `10.0.10.6:3000` (`systemd` unit `fdso`) |
+| Nginx | reverse proxy на VDS, HTTP→HTTPS для домена |
+| SSL | Let's Encrypt (`certbot`) на VDS |
 
-Доступ по IP по HTTP (`http://94.232.46.243/`) сохранён для удобства. Запросы к `http://fdso.rockchat1.ru/` редиректятся на HTTPS.
+`/var/www/fdso` на ВМ — рабочий каталог приложения, не git-клон. Код на стенд попадает копированием файлов с машины разработки.
+
+SSH к приложению с компьютера в сети `10.0.10.0/24`:
+
+```bash
+ssh fdso
+```
+
+Алиас `fdso` должен указывать на `root@10.0.10.6` и ключ `~/.ssh/fdso_deploy`.
 
 ## Nginx
 
 Конфиг-образец: [`deploy/nginx/fdso.conf`](../deploy/nginx/fdso.conf).
 
-На сервере лежит в `/etc/nginx/sites-available/fdso` (symlink в `sites-enabled`).
+Nginx стоит на VDS `95.170.127.127` и проксирует `fdso.rockchat1.ru` на `10.0.10.6:3000`. Перезапуск `fdso` нужен на ВМ приложения, не на VDS.
+
+На VDS конфиг лежит в `/etc/nginx/sites-available/fdso` (symlink в `sites-enabled`).
 
 ```bash
 nginx -t && systemctl reload nginx
@@ -43,10 +57,10 @@ systemctl status certbot.timer
 
 ## Обновление кода с машины разработки
 
-Скрипт (пароль — в переменной `SSHPASS`, не хранить в репозитории):
+Скрипт ходит на `root@10.0.10.6`. Если есть ключ `~/.ssh/fdso_deploy`, пароль не нужен. Иначе задайте `SSHPASS`.
 
 ```bash
-SSHPASS='...' ./scripts/deploy-rockchat.sh
+./scripts/deploy-rockchat.sh
 ```
 
 Вручную:
@@ -55,15 +69,19 @@ SSHPASS='...' ./scripts/deploy-rockchat.sh
 rsync -az --delete \
   --exclude node_modules --exclude .git --exclude .cursor --exclude docs \
   --exclude images/uploads --exclude data --exclude .env \
-  ./ root@94.232.46.243:/var/www/fdso/
+  -e "ssh -i ~/.ssh/fdso_deploy -o IdentitiesOnly=yes" \
+  ./ root@10.0.10.6:/var/www/fdso/
 
-ssh root@94.232.46.243 'cd /var/www/fdso && npm install --omit=dev && chown -R www-data:www-data /var/www/fdso && systemctl restart fdso'
+ssh -i ~/.ssh/fdso_deploy -o IdentitiesOnly=yes root@10.0.10.6 \
+  'cd /var/www/fdso && npm install --omit=dev && chown -R www-data:www-data /var/www/fdso && systemctl restart fdso'
 ```
 
-## Полезные команды на сервере
+Если компьютер не в сети `10.0.10.0/24`, нужен jump через VDS. Сейчас SSH на `95.170.127.127:22` с рабочей машины может быть закрыт, тогда выкладка делается из локальной сети.
+
+## Полезные команды на ВМ приложения
 
 ```bash
-systemctl status fdso nginx
-journalctl -u fdso -f
-systemctl restart fdso
+ssh fdso 'systemctl status fdso'
+ssh fdso 'journalctl -u fdso -f'
+ssh fdso 'systemctl restart fdso'
 ```
