@@ -34,9 +34,9 @@ npm start
 
 ## Тестовый стенд
 
-Публичный адрес: **https://fdso.rockchat1.ru**
+Публичный адрес: **https://fdso.rockchat1.ru** (`95.170.127.127`).
 
-Деплой: [`docs/DEPLOY.md`](docs/DEPLOY.md), скрипт `scripts/deploy-rockchat.sh`.
+Приложение работает на ВМ `10.0.10.6`. Деплой: [`docs/DEPLOY.md`](docs/DEPLOY.md), скрипт `scripts/deploy-rockchat.sh`.
 
 ## Зависимости
 
