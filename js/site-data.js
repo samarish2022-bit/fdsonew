@@ -1034,32 +1034,36 @@
     });
     list.innerHTML = '';
     if (!athletes.length) {
-      list.innerHTML = '<p class="athletes-empty">Карточки спортсменов появятся здесь. Их можно добавить в панели администратора: фотография, разряд, опыт и дротики.</p>';
+      list.innerHTML = '<div class="col-12"><p class="athletes-empty">Карточки спортсменов появятся здесь. Их можно добавить в панели администратора: фотография, разряд, опыт и дротики.</p></div>';
       if (section) section.classList.add('is-ready');
       return;
     }
     athletes.forEach(function (item) {
       var name = (item.name || '').trim();
       var photoUrl = (item.photoUrl || item.photo || '').trim();
-      var article = document.createElement('article');
-      article.className = 'athlete-card';
+      var col = document.createElement('article');
+      col.className = 'col-12 col-md-6 col-lg-4';
       var photoHtml;
       if (photoUrl) {
         photoHtml = '<img class="athlete-photo-img" src="' + escapeAttr(photoUrl) + '" alt="' + escapeAttr(name) + '" loading="lazy">';
       } else {
         photoHtml = '<div class="athlete-photo-placeholder" aria-hidden="true">' + escapeHtml(name.charAt(0) || 'С') + '</div>';
       }
-      article.innerHTML =
-        '<div class="athlete-photo">' + photoHtml + '</div>' +
-        '<div class="athlete-body">' +
-          '<h3 class="athlete-name">' + escapeHtml(name) + '</h3>' +
-          '<dl class="athlete-facts">' +
-            athleteFact('Разряд', item.rank) +
-            athleteFact('Опыт', item.experience) +
-            athleteFact('Дротики', item.darts) +
-          '</dl>' +
+      col.innerHTML =
+        '<div class="athlete-card">' +
+          '<div class="athlete-photo">' +
+            photoHtml +
+            '<div class="athlete-overlay">' +
+              '<h3 class="athlete-name">' + escapeHtml(name) + '</h3>' +
+              '<dl class="athlete-facts">' +
+                athleteFact('Разряд', item.rank) +
+                athleteFact('Опыт', item.experience) +
+                athleteFact('Дротики', item.darts) +
+              '</dl>' +
+            '</div>' +
+          '</div>' +
         '</div>';
-      list.appendChild(article);
+      list.appendChild(col);
     });
     if (section) section.classList.add('is-ready');
   }

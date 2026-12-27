@@ -1,1 +1,50 @@
-[]
+[
+  {
+    "id": 1,
+    "name": "Ковалёв Артём Сергеевич",
+    "photoUrl": "images/uploads/athletes/kovalev.jpg",
+    "rank": "Мастер спорта",
+    "experience": "играет 12 лет",
+    "darts": "Target, 24 г, вольфрам 90%"
+  },
+  {
+    "id": 2,
+    "name": "Соколова Мария Андреевна",
+    "photoUrl": "images/uploads/athletes/sokolova.jpg",
+    "rank": "Кандидат в мастера спорта",
+    "experience": "играет 7 лет",
+    "darts": "Winmau, 22 г"
+  },
+  {
+    "id": 3,
+    "name": "Орлова Елена Павловна",
+    "photoUrl": "images/uploads/athletes/orlova.jpg",
+    "rank": "Мастер спорта международного класса",
+    "experience": "играет 15 лет",
+    "darts": "Red Dragon, 21 г"
+  },
+  {
+    "id": 4,
+    "name": "Лебедева Анна Викторовна",
+    "photoUrl": "images/uploads/athletes/lebedeva.jpg",
+    "rank": "Кандидат в мастера спорта",
+    "experience": "играет 9 лет",
+    "darts": "Unicorn, 23 г"
+  },
+  {
+    "id": 5,
+    "name": "Белов Дмитрий Игоревич",
+    "photoUrl": "images/uploads/athletes/belov.jpg",
+    "rank": "1 разряд",
+    "experience": "играет 4 года",
+    "darts": "Harrows, 23 г"
+  },
+  {
+    "id": 6,
+    "name": "Громов Никита Алексеевич",
+    "photoUrl": "images/uploads/athletes/gromov.jpg",
+    "rank": "2 разряд",
+    "experience": "играет 2 года",
+    "darts": "Bull's, 20 г"
+  }
+]
