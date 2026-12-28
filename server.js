@@ -8,6 +8,9 @@ var fs = require('fs');
 var crypto = require('crypto');
 var express = require('express');
 var sharp = require('sharp');
+var Rating = require('./lib/rating');
+var DartsBase = require('./lib/dartsbase');
+var RatingScales = require('./js/rating-scales');
 
 function loadEnvFile() {
   var envPath = path.join(__dirname, '.env');
@@ -670,6 +673,127 @@ app.post('/api/save-people', requireAuth, function (req, res) {
   } catch (e) {
     console.error('Ошибка записи people.json:', e.message);
     res.status(500).json({ error: e.message });
+  }
+});
+
+var ratingStore = Rating.createStore(__dirname);
+
+function sendRatingError(res, e) {
+  if (!e.status) console.error('Ошибка рейтинга:', e.message);
+  res.status(e.status || 500).json({ error: e.status ? e.message : 'Не удалось обработать рейтинг', code: e.code });
+}
+
+app.get('/api/rating', function (req, res) {
+  try {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.json(ratingStore.read().categories);
+  } catch (e) {
+    sendRatingError(res, e);
+  }
+});
+
+app.get('/api/rating/top', function (req, res) {
+  try {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.json(ratingStore.top(3));
+  } catch (e) {
+    sendRatingError(res, e);
+  }
+});
+
+app.post('/api/rating/save', requireAuth, function (req, res) {
+  try {
+    var body = req.body || {};
+    res.json({ ok: true, data: ratingStore.saveTable(body.category, body.data) });
+  } catch (e) {
+    sendRatingError(res, e);
+  }
+});
+
+app.post('/api/rating/tournament', requireAuth, function (req, res) {
+  try {
+    res.json({ ok: true, data: ratingStore.saveTournament(req.body || {}) });
+  } catch (e) {
+    sendRatingError(res, e);
+  }
+});
+
+app.post('/api/rating/dartsbase', requireAuth, async function (req, res) {
+  var body = req.body || {};
+  var cat = RatingScales.getCategory(body.category);
+  if (!cat) return res.status(400).json({ error: 'Неизвестный рейтинг' });
+  var links = String(body.links || '').split(/[\s,;]+/).filter(Boolean);
+  if (!links.length) return res.status(400).json({ error: 'Вставьте ссылку на соревнование в ДартсБазе' });
+  var ids = [];
+  for (var i = 0; i < links.length; i++) {
+    var id = DartsBase.parseTournamentId(links[i]);
+    if (!id) return res.status(400).json({ error: 'Нужна ссылка вида https://dartsbase.ru/tournaments/21988' });
+    if (ids.indexOf(id) < 0) ids.push(id);
+  }
+  if (ids.length > 5) return res.status(400).json({ error: 'Можно указать не больше пяти ссылок' });
+
+  var tournaments;
+  try {
+    tournaments = await Promise.all(ids.map(function (tid) { return DartsBase.loadTournament(tid); }));
+  } catch (e) {
+    return res.status(502).json({ error: 'Не удалось загрузить турнир из ДартсБазы: ' + e.message });
+  }
+
+  try {
+    var merged = DartsBase.mergeTournaments(tournaments);
+    if (!merged.entries.length) return res.status(422).json({ error: 'В турнире ДартсБазы не найден список участников' });
+    var warnings = merged.warnings.slice();
+    if (merged.primary.teams !== cat.doubles) {
+      warnings.unshift(merged.primary.teams
+        ? 'В ДартсБазе это командный турнир, а выбран личный рейтинг.'
+        : 'В ДартсБазе это личный турнир, а выбран парный рейтинг.');
+    }
+    var people = [];
+    try {
+      var parsed = JSON.parse(fs.readFileSync(PEOPLE_FILE, 'utf8'));
+      people = Array.isArray(parsed) ? parsed : (parsed.list || []);
+    } catch (e) { /* список людей необязателен */ }
+    var state = ratingStore.read();
+    var match = Rating.createMatcher(state, cat.id, people);
+    var results = [];
+    merged.entries.forEach(function (entry) {
+      entry.players.forEach(function (p) {
+        var m = match(p);
+        results.push({
+          dbId: p.id,
+          dbName: p.name,
+          info: [entry.team, p.birthYear, p.city].filter(Boolean).join(', '),
+          name: m.name,
+          match: m.match,
+          place: entry.place || '',
+          derived: !!entry.derived
+        });
+      });
+    });
+
+    var unknown = results.filter(function (r) { return r.match === 'unknown'; }).slice(0, 24);
+    var queue = unknown.slice();
+    var deadline = Date.now() + 10000;
+    while (queue.length && Date.now() < deadline) {
+      var r = queue.shift();
+      var full = await DartsBase.loadFullName(r.dbId);
+      if (full && Rating.nameKey(full) === Rating.nameKey(r.dbName)) r.name = full;
+    }
+
+    var imported = state.categories[cat.id].tournaments.filter(function (t) {
+      return (t.sources || []).some(function (s) { return ids.indexOf(s) >= 0; });
+    })[0];
+    if (imported) warnings.unshift('Этот турнир уже внесён в рейтинг за ' + imported.date + '.');
+
+    res.json({
+      title: merged.primary.title,
+      date: merged.primary.date,
+      sources: ids,
+      warnings: warnings,
+      results: results
+    });
+  } catch (e) {
+    sendRatingError(res, e);
   }
 });
 

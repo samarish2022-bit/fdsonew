@@ -1,7 +1,6 @@
 /**
  * Главная: карточки рейтинга (топ-3 по каждому виду) + кнопка «Весь рейтинг».
- * По умолчанию — лёгкий FDSO_HOME_RATING_TOP; если в localStorage есть полные
- * таблицы турниров (после правок на сайте) — пересчитываем топ-3 из них.
+ * Данные берутся с сервера (/api/rating/top); без сервера — FDSO_HOME_RATING_TOP.
  */
 (function () {
   'use strict';
@@ -13,25 +12,21 @@
     {
       id: 'men',
       title: 'Мужской рейтинг',
-      key: 'fdso_men_tournaments',
       topKey: 'men'
     },
     {
       id: 'women',
       title: 'Женский рейтинг',
-      key: 'fdso_women_tournaments',
       topKey: 'women'
     },
     {
       id: 'men-doubles',
       title: 'Мужской парный рейтинг',
-      key: 'fdso_men_doubles_tournaments',
       topKey: 'menDoubles'
     },
     {
       id: 'women-doubles',
       title: 'Женский парный рейтинг',
-      key: 'fdso_women_doubles_tournaments',
       topKey: 'womenDoubles'
     }
   ];
@@ -43,39 +38,24 @@
     return div.innerHTML;
   }
 
-  function sumExcludingTwoSmallest(pointValues) {
-    var arr = (pointValues || []).map(function (v) { return parseInt(v, 10) || 0; });
-    arr.sort(function (a, b) { return a - b; });
-    if (arr.length > 2) arr = arr.slice(2);
-    else arr = [];
-    return arr.reduce(function (s, n) { return s + n; }, 0);
-  }
+  var serverTop = null;
 
-  function getTopFromTournamentData(data, limit) {
-    if (!data || !data.rows || !data.rows.length) return [];
-    var dates = data.dates || [];
-    var cellCount = (dates.length * 2) + 2;
-    var items = data.rows.map(function (row) {
-      var cells = (row.cells || []).slice();
-      while (cells.length < cellCount) cells.push('');
-      var points = [];
-      for (var i = 1; i < cellCount - 2; i += 2) points.push(cells[i]);
-      return { name: row.name || '', points: sumExcludingTwoSmallest(points) };
-    });
-    items.sort(function (a, b) { return b.points - a.points; });
-    return items.slice(0, limit);
+  function fetchServerTop() {
+    if (!/^https?:$/.test(location.protocol) || typeof fetch !== 'function') return Promise.resolve();
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 5000);
+    return fetch('/api/rating/top', { cache: 'no-cache', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (data) {
+        clearTimeout(timer);
+        serverTop = data;
+      });
   }
 
   function loadTopPlayers(category) {
-    try {
-      var raw = localStorage.getItem(category.key);
-      if (raw) {
-        var data = JSON.parse(raw);
-        var fromLs = getTopFromTournamentData(data, TOP_N);
-        if (fromLs.length) return fromLs;
-      }
-    } catch (e) { /* ignore */ }
-
+    var live = serverTop && serverTop[category.id];
+    if (Array.isArray(live) && live.length) return live.slice(0, TOP_N);
     var defaults = (typeof window.FDSO_HOME_RATING_TOP !== 'undefined' && window.FDSO_HOME_RATING_TOP)
       ? window.FDSO_HOME_RATING_TOP
       : null;
@@ -156,7 +136,7 @@
 
   function init() {
     if (!document.getElementById('rating-row')) return;
-    render();
+    fetchServerTop().then(render);
   }
 
   if (document.readyState === 'loading') {

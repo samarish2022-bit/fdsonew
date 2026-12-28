@@ -82,6 +82,8 @@
     }
   }
 
+  window.addEventListener('fdso:rating-rendered', applyHighlight);
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', run);
   } else {

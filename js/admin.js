@@ -547,6 +547,60 @@
       });
   }
 
+  var RATING_TABLES = {
+    'men': { key: KEY_MEN_TOURNAMENTS, render: function () { renderMenTournamentsTable(); } },
+    'women': { key: KEY_WOMEN_TOURNAMENTS, render: function () { renderWomenTournamentsTable(); } },
+    'men-doubles': { key: KEY_MEN_DOUBLES_TOURNAMENTS, render: function () { renderMenDoublesTournamentsTable(); } },
+    'women-doubles': { key: KEY_WOMEN_DOUBLES_TOURNAMENTS, render: function () { renderWomenDoublesTournamentsTable(); } }
+  };
+
+  function applyServerRating(category, data) {
+    var t = RATING_TABLES[category];
+    if (!t || !data || !Array.isArray(data.rows)) return;
+    localStorage.setItem(t.key, JSON.stringify({ dates: data.dates, rows: data.rows }));
+    t.render();
+  }
+
+  function loadRatingFromServer() {
+    return fetch(getApiOrigin() + '/api/rating', { cache: 'no-cache' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (all) {
+        if (!all) return null;
+        Object.keys(RATING_TABLES).forEach(function (id) { applyServerRating(id, all[id]); });
+        return all;
+      })
+      .catch(function () { return null; });
+  }
+
+  function publishRatingTable(category, data, statusEl, setLocal, render) {
+    if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = 'Сохранение...'; }
+    apiFetch(getApiOrigin() + '/api/rating/save', {
+      method: 'POST',
+      body: JSON.stringify({ category: category, data: data })
+    })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (body) {
+          if (!r.ok) throw new Error(body.error || 'HTTP ' + r.status);
+          return body;
+        });
+      })
+      .then(function (body) {
+        setLocal({ dates: body.data.dates, rows: body.data.rows });
+        render();
+        if (statusEl) statusEl.textContent = 'Сохранено и опубликовано на сайте. Строк: ' + body.data.rows.length;
+        window.dispatchEvent(new CustomEvent('fdso:rating-saved', { detail: { category: category, data: body.data } }));
+      })
+      .catch(function (e) {
+        if (statusEl) statusEl.textContent = 'Не удалось сохранить на сайте: ' + e.message;
+      });
+  }
+
+  window.FDSOAdmin = {
+    apiFetch: apiFetch,
+    getApiOrigin: getApiOrigin,
+    applyServerRating: applyServerRating
+  };
+
   function getMenTournaments() {
     try {
       var raw = localStorage.getItem(KEY_MEN_TOURNAMENTS);
@@ -824,6 +878,9 @@
       initMenDoublesTournamentsOnce();
       initWomenDoublesTournamentsOnce();
       initPeopleOnce();
+      loadRatingFromServer().then(function (all) {
+        window.dispatchEvent(new CustomEvent('fdso:admin-ready', { detail: { rating: all } }));
+      });
     }
   }
 
@@ -2022,7 +2079,7 @@
         var data = collectMenTournamentsFromTable();
         if (!data) return;
         setMenTournaments(data);
-        if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = 'Сохранено. Строк: ' + data.rows.length; }
+        publishRatingTable('men', data, statusEl, setMenTournaments, renderMenTournamentsTable);
       });
     }
     var tabEl = document.querySelector('#men-tournaments-tab');
@@ -2144,7 +2201,7 @@
         var data = collectWomenTournamentsFromTable();
         if (!data) return;
         setWomenTournaments(data);
-        if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = 'Сохранено. Строк: ' + data.rows.length; }
+        publishRatingTable('women', data, statusEl, setWomenTournaments, renderWomenTournamentsTable);
       });
     }
     var tabEl = document.querySelector('#women-tournaments-tab');
@@ -2266,7 +2323,7 @@
         var data = collectMenDoublesTournamentsFromTable();
         if (!data) return;
         setMenDoublesTournaments(data);
-        if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = 'Сохранено. Строк: ' + data.rows.length; }
+        publishRatingTable('men-doubles', data, statusEl, setMenDoublesTournaments, renderMenDoublesTournamentsTable);
       });
     }
     var tabEl = document.querySelector('#men-doubles-tournaments-tab');
@@ -2388,7 +2445,7 @@
         var data = collectWomenDoublesTournamentsFromTable();
         if (!data) return;
         setWomenDoublesTournaments(data);
-        if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = 'Сохранено. Строк: ' + data.rows.length; }
+        publishRatingTable('women-doubles', data, statusEl, setWomenDoublesTournaments, renderWomenDoublesTournamentsTable);
       });
     }
     var tabEl = document.querySelector('#women-doubles-tournaments-tab');
