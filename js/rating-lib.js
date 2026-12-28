@@ -22,25 +22,48 @@
     return arr.reduce(function (s, n) { return s + n; }, 0);
   }
 
+  var CATEGORY_BY_KEY = {
+    fdso_men_tournaments: 'men',
+    fdso_women_tournaments: 'women',
+    fdso_men_doubles_tournaments: 'men-doubles',
+    fdso_women_doubles_tournaments: 'women-doubles'
+  };
+  var serverData = null;
+
+  /** Загружает опубликованный рейтинг с сервера. */
+  function fetchServerData() {
+    if (!/^https?:$/.test(location.protocol) || typeof fetch !== 'function') return Promise.resolve(null);
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 8000);
+    return fetch('/api/rating', { cache: 'no-cache', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (data) {
+        clearTimeout(timer);
+        serverData = data;
+        return data;
+      });
+  }
+
   /**
-   * Данные турниров: localStorage → window[defaultGlobal] → null
+   * Данные турниров: сервер → window[defaultGlobal] → null
    * @param {string} storageKey
    * @param {string} defaultGlobal
    */
   function loadTournamentData(storageKey, defaultGlobal) {
-    var data = null;
-    try {
-      var raw = localStorage.getItem(storageKey);
-      if (raw) data = JSON.parse(raw);
-      if (!data || !data.rows || !data.rows.length) {
-        var def = global[defaultGlobal];
-        data = (def && def.rows && def.rows.length) ? def : null;
-      }
-      if (!data || !data.rows.length) return null;
-    } catch (e) {
-      return null;
-    }
-    return data;
+    var data = serverData && serverData[CATEGORY_BY_KEY[storageKey]];
+    if (!data || !data.rows || !data.rows.length) data = global[defaultGlobal];
+    return data && data.rows && data.rows.length ? data : null;
+  }
+
+  function hideWhileLoading(selector) {
+    var els = Array.prototype.slice.call(document.querySelectorAll(selector));
+    els.forEach(function (el) { el.style.visibility = 'hidden'; });
+    return function () { els.forEach(function (el) { el.style.visibility = ''; }); };
+  }
+
+  function notifyRendered() {
+    try { global.dispatchEvent(new CustomEvent('fdso:rating-rendered')); } catch (e) { /* ignore */ }
   }
 
   /** Топ / полный список по «Сумма 75%». */
@@ -122,7 +145,9 @@
       '<th scope="col" class="col-rank">Рейтинг</th>' +
       '<th scope="col" class="col-name">' + escapeHtml(nameHeader) + '</th>' +
       dates.map(function (d) {
-        return '<th scope="col" colspan="2">' + escapeHtml(d) + '</th>';
+        var t = (data.tournaments || []).filter(function (x) { return x.date === d; })[0];
+        var title = t && t.title ? ' title="' + escapeHtml(t.title).replace(/"/g, '&quot;') + '"' : '';
+        return '<th scope="col" colspan="2"' + title + '>' + escapeHtml(d) + '</th>';
       }).join('') +
       '<th scope="col" class="col-sum">Сумма</th>' +
       '<th scope="col" class="col-sum col-sum75">Сумма<br>75%</th>';
@@ -161,20 +186,32 @@
    * @param {Array} panels — массив opts для renderSummary
    */
   function initSummaryPage(panels) {
+    var pending = fetchServerData();
     onReady(function () {
-      (panels || []).forEach(function (opts) {
-        renderSummary(opts);
+      var show = hideWhileLoading('.rating-table tbody');
+      pending.then(function () {
+        (panels || []).forEach(function (opts) {
+          renderSummary(opts);
+        });
+        show();
+        if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+          lucide.createIcons();
+        }
+        notifyRendered();
       });
-      if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
-        lucide.createIcons();
-      }
     });
   }
 
   /** Запуск детализации на rating-*-detail.html */
   function initDetailPage(opts) {
+    var pending = fetchServerData();
     onReady(function () {
-      renderDetail(opts);
+      var show = hideWhileLoading('.detail-table');
+      pending.then(function () {
+        renderDetail(opts);
+        show();
+        notifyRendered();
+      });
     });
   }
 

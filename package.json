@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node server.js",
     "optimize-hero": "node scripts/optimize-hero.js",
-    "migrate-documents": "node scripts/migrate-documents.js"
+    "migrate-documents": "node scripts/migrate-documents.js",
+    "test": "node --test test/rating.test.js"
   },
   "private": true,
   "dependencies": {
