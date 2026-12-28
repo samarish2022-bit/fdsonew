@@ -11,17 +11,11 @@
   <link rel="stylesheet" href="css/style.css">
   <style>
     .detail-table-wrapper {
-      width: 100vw;
-      position: relative;
-      left: 50%;
-      right: 50%;
-      margin-left: -50vw;
-      margin-right: -50vw;
-      overflow-x: auto;
-      overflow-y: visible;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: scroll;
+      overflow-y: hidden;
       margin-bottom: 2rem;
-      padding-left: max(1rem, calc(50vw -  min(540px, 50vw)));
-      padding-right: max(1rem, calc(50vw -  min(540px, 50vw)));
       -webkit-overflow-scrolling: touch;
     }
     .detail-table {
@@ -109,6 +103,7 @@
           <a href="rating.html" class="btn btn-outline-primary page-back-btn">← Назад к рейтингу</a>
         </p>
 
+        <p class="text-muted small mb-2">Если таблица шире экрана, прокрутите её вправо.</p>
         <div class="detail-table-wrapper" id="women-doubles-detail-wrapper">
           <table class="table table-bordered table-striped detail-table" id="women-doubles-detail-table">
             <thead>

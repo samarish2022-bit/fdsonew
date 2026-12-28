@@ -2583,11 +2583,11 @@ html.legal-embed .legal-main {
     max-width: 100% !important;
     left: auto !important;
     right: auto !important;
-    margin-left: -1rem !important;
-    margin-right: -1rem !important;
-    padding-left: 1rem !important;
-    padding-right: 1rem !important;
-    overflow-x: auto !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    overflow-x: scroll !important;
     -webkit-overflow-scrolling: touch;
     border-radius: var(--radius);
   }
@@ -2605,14 +2605,18 @@ html.legal-embed .legal-main {
   }
 
   .detail-table .col-rank {
-    width: 2.25rem !important;
-    min-width: 2.25rem !important;
+    width: 4.6rem !important;
+    min-width: 4.6rem !important;
+    max-width: 4.6rem !important;
     text-align: center !important;
   }
 
-  .detail-table .col-name {
-    min-width: 5.5rem !important;
-    max-width: 9rem !important;
+  .detail-table .col-name,
+  .detail-table thead th:nth-child(2),
+  .detail-table tbody td:nth-child(2) {
+    width: 7.25rem !important;
+    min-width: 7.25rem !important;
+    max-width: 7.25rem !important;
     white-space: normal !important;
     word-break: break-word;
   }
@@ -2639,7 +2643,7 @@ html.legal-embed .legal-main {
 
   .detail-table thead th:nth-child(2),
   .detail-table tbody td:nth-child(2) {
-    left: 2.25rem;
+    left: 4.625rem;
   }
 
   .detail-table tbody tr:nth-child(even) td:first-child,

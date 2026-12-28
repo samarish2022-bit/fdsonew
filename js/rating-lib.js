@@ -152,12 +152,14 @@
       '<th scope="col" class="col-sum">Сумма</th>' +
       '<th scope="col" class="col-sum col-sum75">Сумма<br>75%</th>';
 
-    if (opts.theadMoId) {
-      var theadMo = document.getElementById(opts.theadMoId);
-      if (theadMo) {
-        var moCells = dates.map(function () { return '<th>М</th><th>О</th>'; }).join('');
-        theadMo.innerHTML = '<th></th><th></th>' + moCells + '<th></th><th></th>';
-      }
+    var theadMo = opts.theadMoId ? document.getElementById(opts.theadMoId) : null;
+    if (!theadMo && theadDates.parentNode) {
+      var headerRows = theadDates.parentNode.querySelectorAll('tr');
+      if (headerRows.length > 1) theadMo = headerRows[1];
+    }
+    if (theadMo) {
+      var moCells = dates.map(function () { return '<th>М</th><th>О</th>'; }).join('');
+      theadMo.innerHTML = '<th></th><th></th>' + moCells + '<th></th><th></th>';
     }
 
     tbody.innerHTML = '';
