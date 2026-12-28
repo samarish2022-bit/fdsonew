@@ -127,12 +127,22 @@
         '<td class="rr-name"><input type="text" class="form-control form-control-sm" list="rr-names" data-f="name" value="' + esc(row.name) + '" aria-label="Участник">' +
         (info ? '<div class="rr-info">' + esc(info) + '</div>' : '') +
         '<div class="rr-note"></div></td>' +
-        '<td><input type="number" min="1" class="form-control form-control-sm rr-num" data-f="place" value="' + esc(row.place) + '" aria-label="Место"></td>' +
-        '<td><input type="number" min="0" class="form-control form-control-sm rr-num" data-f="points" value="' + esc(row.points) + '" aria-label="Очки"></td>' +
+        '<td data-label="Место"><input type="number" min="1" class="form-control form-control-sm rr-num" data-f="place" value="' + esc(row.place) + '" aria-label="Место"></td>' +
+        '<td data-label="Очки"><input type="number" min="0" class="form-control form-control-sm rr-num" data-f="points" value="' + esc(row.points) + '" aria-label="Очки"></td>' +
         '<td><button type="button" class="btn btn-outline-danger btn-sm" data-del="1" aria-label="Удалить участника">×</button></td>' +
         '</tr>';
     }).join('');
     Array.prototype.forEach.call(el.rows.children, function (tr, i) { refreshRow(tr, draft.rows[i], known); });
+  }
+
+  function renderWarnings() {
+    var list = (draft.warnings || []).slice();
+    if (draft.date && draft.editing !== draft.date && table().dates.indexOf(draft.date) >= 0) {
+      list.push('В рейтинге уже есть соревнование за ' + draft.date + '. При сохранении его результаты будут заменены после подтверждения.');
+    }
+    el.warnings.innerHTML = list.length
+      ? '<div class="alert alert-warning"><ul class="mb-0 ps-3">' + list.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul></div>'
+      : '';
   }
 
   function renderDraft() {
@@ -140,9 +150,7 @@
     if (!draft) return;
     el.title.value = draft.title || '';
     el.date.value = toIso(draft.date);
-    el.warnings.innerHTML = (draft.warnings || []).length
-      ? '<div class="alert alert-warning"><ul class="mb-0 ps-3">' + draft.warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul></div>'
-      : '';
+    renderWarnings();
     el.names.innerHTML = table().rows.map(function (r) { return '<option value="' + esc(r.name) + '"></option>'; }).join('');
     renderRows();
   }
@@ -325,7 +333,7 @@
     el.form.addEventListener('submit', load);
     el.manual.addEventListener('click', manual);
     el.title.addEventListener('input', function () { draft.title = el.title.value; persist(); });
-    el.date.addEventListener('change', function () { draft.date = toRu(el.date.value); persist(); });
+    el.date.addEventListener('change', function () { draft.date = toRu(el.date.value); persist(); renderWarnings(); });
 
     el.rows.addEventListener('input', function (e) {
       var f = e.target.getAttribute('data-f');

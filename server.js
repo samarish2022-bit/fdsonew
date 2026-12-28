@@ -774,13 +774,11 @@ app.post('/api/rating/dartsbase', requireAuth, async function (req, res) {
     var unknown = results.filter(function (r) { return r.match === 'unknown'; }).slice(0, 24);
     var queue = unknown.slice();
     var deadline = Date.now() + 10000;
-    await Promise.all([0, 1, 2, 3].map(async function () {
-      while (queue.length && Date.now() < deadline) {
-        var r = queue.shift();
-        var full = await DartsBase.loadFullName(r.dbId);
-        if (full && Rating.nameKey(full) === Rating.nameKey(r.dbName)) r.name = full;
-      }
-    }));
+    while (queue.length && Date.now() < deadline) {
+      var r = queue.shift();
+      var full = await DartsBase.loadFullName(r.dbId);
+      if (full && Rating.nameKey(full) === Rating.nameKey(r.dbName)) r.name = full;
+    }
 
     var imported = state.categories[cat.id].tournaments.filter(function (t) {
       return (t.sources || []).some(function (s) { return ids.indexOf(s) >= 0; });

@@ -299,3 +299,22 @@
 .rr-table .rr-info { font-size: 0.78rem; color: #6c757d; margin-top: 0.15rem; }
 .rr-table tr.rr-attention > td { background: #fff8e1; }
 .rr-table .rr-note { font-size: 0.75rem; color: #8a6d00; }
+@media (max-width: 640px) {
+  .rr-table thead { display: none; }
+  .rr-table, .rr-table tbody { display: block; }
+  .rr-table tr {
+    display: grid;
+    grid-template-columns: 1.5rem 1fr 1fr auto;
+    gap: 0.35rem;
+    align-items: end;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #dee2e6;
+  }
+  .rr-table td { border: 0; padding: 0; background: transparent !important; }
+  .rr-table tr.rr-attention { background: #fff8e1; }
+  .rr-table td:first-child { align-self: start; padding-top: 0.3rem; }
+  .rr-table .rr-name { grid-column: 2 / -1; min-width: 0; }
+  .rr-table td:nth-child(3) { grid-column: 2; }
+  .rr-table .rr-num { width: 100%; }
+  .rr-table td[data-label]::before { content: attr(data-label); display: block; font-size: 0.75rem; color: #6c757d; }
+}
