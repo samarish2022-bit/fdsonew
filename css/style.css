@@ -2529,6 +2529,134 @@ html.legal-embed .legal-main {
   }
 }
 
+/* Детализация рейтинга: ФИО и суммы закреплены, турниры прокручиваются */
+.detail-table-wrapper {
+  overflow-x: scroll;
+  overflow-y: hidden;
+  max-width: 100%;
+  cursor: grab;
+  scrollbar-width: auto;
+  scrollbar-color: #8aa0b5 #eef2f6;
+}
+
+.detail-table-wrapper.is-panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.detail-table-wrapper::-webkit-scrollbar {
+  height: 12px;
+}
+
+.detail-table-wrapper::-webkit-scrollbar-track {
+  background: #eef2f6;
+}
+
+.detail-table-wrapper::-webkit-scrollbar-thumb {
+  background: #8aa0b5;
+  border-radius: 8px;
+}
+
+.detail-table {
+  --detail-rank-width: 4.5rem;
+  --detail-name-width: 13.5rem;
+  --detail-sum-width: 4.25rem;
+  --detail-sum75-width: 4.75rem;
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.detail-table .col-rank,
+.detail-table thead th:first-child,
+.detail-table tbody td:first-child {
+  width: var(--detail-rank-width);
+  min-width: var(--detail-rank-width);
+  max-width: var(--detail-rank-width);
+}
+
+.detail-table .col-name,
+.detail-table thead th:nth-child(2),
+.detail-table tbody td:nth-child(2) {
+  width: var(--detail-name-width);
+  min-width: var(--detail-name-width);
+  max-width: var(--detail-name-width);
+  white-space: normal;
+}
+
+.detail-table .col-sum,
+.detail-table thead th:nth-last-child(2),
+.detail-table tbody td:nth-last-child(2) {
+  width: var(--detail-sum-width);
+  min-width: var(--detail-sum-width);
+  max-width: var(--detail-sum-width);
+  text-align: center;
+}
+
+.detail-table .col-sum75,
+.detail-table thead th:last-child,
+.detail-table tbody td:last-child {
+  width: var(--detail-sum75-width);
+  min-width: var(--detail-sum75-width);
+  max-width: var(--detail-sum75-width);
+  text-align: center;
+  white-space: normal;
+}
+
+.detail-table thead th:first-child,
+.detail-table thead th:nth-child(2),
+.detail-table thead th:nth-last-child(-n+2),
+.detail-table tbody td:first-child,
+.detail-table tbody td:nth-child(2),
+.detail-table tbody td:nth-last-child(-n+2) {
+  position: sticky;
+  z-index: 2;
+  overflow: hidden;
+  background-clip: padding-box;
+}
+
+.detail-table thead th:first-child,
+.detail-table thead th:nth-child(2),
+.detail-table thead th:nth-last-child(-n+2) {
+  z-index: 3;
+  background: #eef6fd !important;
+}
+
+.detail-table thead th:first-child,
+.detail-table tbody td:first-child {
+  left: 0;
+}
+
+.detail-table thead th:nth-child(2),
+.detail-table tbody td:nth-child(2) {
+  left: var(--detail-rank-width);
+  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.08);
+}
+
+.detail-table thead th:last-child,
+.detail-table tbody td:last-child {
+  right: 0;
+}
+
+.detail-table thead th:nth-last-child(2),
+.detail-table tbody td:nth-last-child(2) {
+  right: var(--detail-sum75-width);
+  box-shadow: -2px 0 4px rgba(0, 0, 0, 0.08);
+}
+
+.detail-table tbody tr:nth-child(odd) td:first-child,
+.detail-table tbody tr:nth-child(odd) td:nth-child(2),
+.detail-table tbody tr:nth-child(odd) td:nth-last-child(-n+2) {
+  background: #f2f2f2 !important;
+}
+
+.detail-table tbody tr:nth-child(even) td:first-child,
+.detail-table tbody tr:nth-child(even) td:nth-child(2),
+.detail-table tbody tr:nth-child(even) td:nth-last-child(-n+2) {
+  background: #ffffff !important;
+}
+
 /* Рейтинг и таблицы на мобильных */
 @media (max-width: 767.98px) {
   .rating-table-wrapper {
@@ -2604,56 +2732,29 @@ html.legal-embed .legal-main {
     vertical-align: middle !important;
   }
 
-  .detail-table .col-rank {
-    width: 4.6rem !important;
-    min-width: 4.6rem !important;
-    max-width: 4.6rem !important;
-    text-align: center !important;
+  .detail-table {
+    --detail-rank-width: 2.8rem;
+    --detail-name-width: 7.4rem;
+    --detail-sum-width: 3.3rem;
+    --detail-sum75-width: 3.6rem;
+  }
+
+  .detail-table .col-rank,
+  .detail-table thead th:first-child,
+  .detail-table tbody td:first-child {
+    width: var(--detail-rank-width) !important;
+    min-width: var(--detail-rank-width) !important;
+    max-width: var(--detail-rank-width) !important;
   }
 
   .detail-table .col-name,
   .detail-table thead th:nth-child(2),
   .detail-table tbody td:nth-child(2) {
-    width: 7.25rem !important;
-    min-width: 7.25rem !important;
-    max-width: 7.25rem !important;
+    width: var(--detail-name-width) !important;
+    min-width: var(--detail-name-width) !important;
+    max-width: var(--detail-name-width) !important;
     white-space: normal !important;
     word-break: break-word;
-  }
-
-  /* Липкие колонки «Рейтинг» и «ФИО» при горизонтальной прокрутке — непрозрачный фон */
-  .detail-table thead th:first-child,
-  .detail-table thead th:nth-child(2),
-  .detail-table tbody td:first-child,
-  .detail-table tbody td:nth-child(2) {
-    position: sticky;
-    z-index: 2;
-    box-shadow: 2px 0 4px rgba(0, 0, 0, 0.08);
-  }
-
-  .detail-table thead th:first-child,
-  .detail-table thead th:nth-child(2) {
-    background: #f5f5f7 !important;
-  }
-
-  .detail-table thead th:first-child,
-  .detail-table tbody td:first-child {
-    left: 0;
-  }
-
-  .detail-table thead th:nth-child(2),
-  .detail-table tbody td:nth-child(2) {
-    left: 4.625rem;
-  }
-
-  .detail-table tbody tr:nth-child(even) td:first-child,
-  .detail-table tbody tr:nth-child(even) td:nth-child(2) {
-    background: #ffffff !important;
-  }
-
-  .detail-table tbody tr:nth-child(odd) td:first-child,
-  .detail-table tbody tr:nth-child(odd) td:nth-child(2) {
-    background: #f8f8f8 !important;
   }
 
   .page-rating .container {

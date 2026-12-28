@@ -159,7 +159,10 @@
     }
     if (theadMo) {
       var moCells = dates.map(function () { return '<th>М</th><th>О</th>'; }).join('');
-      theadMo.innerHTML = '<th></th><th></th>' + moCells + '<th></th><th></th>';
+      theadMo.innerHTML =
+        '<th class="col-rank"></th><th class="col-name"></th>' +
+        moCells +
+        '<th class="col-sum"></th><th class="col-sum col-sum75"></th>';
     }
 
     tbody.innerHTML = '';
@@ -167,12 +170,54 @@
       var cells = row.cells || [];
       var tr = document.createElement('tr');
       tr.innerHTML =
-        '<td>' + escapeHtml(String(row.rank || '')) + '</td>' +
-        '<td>' + escapeHtml(row.name || '') + '</td>' +
-        cells.map(function (c) { return '<td>' + escapeHtml(String(c || '')) + '</td>'; }).join('');
+        '<td class="col-rank">' + escapeHtml(String(row.rank || '')) + '</td>' +
+        '<td class="col-name">' + escapeHtml(row.name || '') + '</td>' +
+        cells.map(function (c, idx) {
+          var cls = '';
+          if (idx === cells.length - 2) cls = ' class="col-sum"';
+          else if (idx === cells.length - 1) cls = ' class="col-sum col-sum75"';
+          return '<td' + cls + '>' + escapeHtml(String(c || '')) + '</td>';
+        }).join('');
       tbody.appendChild(tr);
     });
     return true;
+  }
+
+  /** Горизонтальная прокрутка турниров: перетаскивание мышью и видимая полоса. */
+  function enableDetailTablePan() {
+    var wrappers = document.querySelectorAll('.detail-table-wrapper');
+    Array.prototype.forEach.call(wrappers, function (wrapper) {
+      if (wrapper.getAttribute('data-pan') === '1') return;
+      wrapper.setAttribute('data-pan', '1');
+      var dragging = false;
+      var startX = 0;
+      var startScroll = 0;
+
+      wrapper.addEventListener('mousedown', function (e) {
+        if (e.button !== 0) return;
+        dragging = true;
+        startX = e.pageX;
+        startScroll = wrapper.scrollLeft;
+        wrapper.classList.add('is-panning');
+      });
+
+      window.addEventListener('mousemove', function (e) {
+        if (!dragging) return;
+        wrapper.scrollLeft = startScroll - (e.pageX - startX);
+      });
+
+      window.addEventListener('mouseup', function () {
+        if (!dragging) return;
+        dragging = false;
+        wrapper.classList.remove('is-panning');
+      });
+
+      wrapper.addEventListener('wheel', function (e) {
+        if (!e.shiftKey || wrapper.scrollWidth <= wrapper.clientWidth) return;
+        wrapper.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }, { passive: false });
+    });
   }
 
   function onReady(fn) {
@@ -208,6 +253,7 @@
   function initDetailPage(opts) {
     var pending = fetchServerData();
     onReady(function () {
+      enableDetailTablePan();
       var show = hideWhileLoading('.detail-table');
       pending.then(function () {
         renderDetail(opts);

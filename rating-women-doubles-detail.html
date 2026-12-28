@@ -19,17 +19,17 @@
       -webkit-overflow-scrolling: touch;
     }
     .detail-table {
-      width: 100%;
-      min-width: 900px;
+      width: max-content;
+      min-width: 100%;
       font-size: 0.8125rem;
       table-layout: auto;
     }
     .detail-table th, .detail-table td { padding: 0.3rem 0.4rem; white-space: nowrap; }
     .detail-table th { background: var(--color-bg-alt, #f5f5f7); font-weight: 600; }
-    .detail-table .col-rank { width: 2.5rem; text-align: center; }
-    .detail-table .col-name { min-width: 10rem; max-width: 14rem; white-space: normal; }
+    .detail-table .col-rank { text-align: center; }
+    .detail-table .col-name { white-space: normal; }
     .detail-table .col-sum { font-weight: 600; }
-    .detail-table .col-sum75 { max-width: 3.75rem; white-space: normal; line-height: 1.2; }
+    .detail-table .col-sum75 { white-space: normal; line-height: 1.2; }
     @media (min-width: 1400px) {
       .detail-table { font-size: 0.875rem; }
       .detail-table th, .detail-table td { padding: 0.35rem 0.5rem; }
@@ -103,7 +103,7 @@
           <a href="rating.html" class="btn btn-outline-primary page-back-btn">← Назад к рейтингу</a>
         </p>
 
-        <p class="text-muted small mb-2">Если таблица шире экрана, прокрутите её вправо.</p>
+        <p class="text-muted small mb-2">ФИО и суммы закреплены. Колонки турниров прокручиваются мышью или полосой прокрутки.</p>
         <div class="detail-table-wrapper" id="women-doubles-detail-wrapper">
           <table class="table table-bordered table-striped detail-table" id="women-doubles-detail-table">
             <thead>
