@@ -67,3 +67,27 @@ systemctl status fdso nginx
 journalctl -u fdso -f
 systemctl restart fdso
 ```
+
+## Автоматическая выкладка из Gitea
+
+Основной репозиторий проекта: `https://git.rockchat1.ru/beastenok/FDSO.git`. Сервер приложения сам проверяет ветку `main` каждые две минуты и выкладывает новый коммит.
+
+| Что | Где |
+|---|---|
+| Скрипт | `/usr/local/sbin/fdso-deploy` (исходник `scripts/fdso-deploy.sh`) |
+| Настройки | `/etc/fdso-deploy.conf` |
+| Токен Gitea только для чтения | `/etc/fdso-deploy.token` |
+| Таймер | `fdso-deploy.timer` |
+| Состояние и журнал | `/var/lib/fdso-deploy/` |
+| Копии перед выкладкой | `/var/backups/fdso-deploy-*` |
+
+Скрипт не трогает `data/`, `images/uploads/`, `.env` и `node_modules`. Перед заменой файлов он сохраняет копию кода, перезапускает `fdso` и, если сайт не ответил, возвращает прежнюю версию.
+
+```bash
+ssh fdso 'fdso-deploy --status'   # какой коммит выложен
+ssh fdso 'fdso-deploy --force'    # выложить текущий коммит заново
+ssh fdso 'systemctl list-timers fdso-deploy.timer'
+ssh fdso 'tail /var/lib/fdso-deploy/deploy.log'
+```
+
+Остановить автовыкладку: `ssh fdso 'systemctl disable --now fdso-deploy.timer'`.
